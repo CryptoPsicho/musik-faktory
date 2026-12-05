@@ -320,3 +320,25 @@ pub struct AdjustReq {
     pub amount: f64,
     pub note: String,
 }
+
+// ---------------- parent tools: YouTube → MP3
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct YoutubeReq {
+    pub url: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct YoutubeResp {
+    pub filename: String,
+    pub size_bytes: u64,
+    /// One-time link (valid for a few minutes) that downloads the MP3.
+    pub download_url: String,
+}
+
+/// Whether the external tools the converter needs are installed.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct YoutubeTools {
+    pub yt_dlp: Option<String>,
+    pub ffmpeg: bool,
+}

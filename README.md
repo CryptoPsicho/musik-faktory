@@ -240,6 +240,29 @@ accepted name (`answering to: …`) and what Tailscale reported (`Tailscale: …
 The key is stored on the server only (`~/.local/share/musik-faktory/db.json`) and is never sent to the browser;
 the control room shows it masked (`sk_a…wxyz`).
 
+## YouTube → MP3
+
+The **🎬 YouTube → MP3** page turns a YouTube link into an MP3 download (it uses no ElevenLabs credits). The server
+does the work with two free programs that must be installed on it:
+
+```bash
+sudo apt install ffmpeg
+```
+
+```bash
+sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp && sudo chmod a+rx /usr/local/bin/yt-dlp
+```
+
+(The `yt-dlp` from apt is often too old for YouTube; update the one above with `sudo yt-dlp -U` when downloads start
+failing.) The server looks for them on `PATH`, in `~/.local/bin`, `/usr/local/bin` and `/snap/bin`, or where
+`MUSIK_YTDLP` / `MUSIK_FFMPEG` point. One conversion runs at a time; live streams and videos over 3 hours or 300 MB are
+skipped; the finished file is offered once, for 15 minutes, then deleted from the server.
+
+Only download what you're allowed to (your own videos, or music whose creator allows it, e.g. Creative Commons):
+downloading other videos is against YouTube's terms of service.
+
+---
+
 ## Useful commands
 
 | Command | What it does |

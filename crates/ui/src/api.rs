@@ -145,3 +145,12 @@ pub async fn admin_ledger(token: &str) -> Result<Vec<LedgerEntry>, ApiErr> {
 pub async fn admin_adjust(token: &str, amount: f64, note: String) -> Result<Vec<LedgerEntry>, ApiErr> {
     call("POST", "/api/admin/ledger", Some(&AdjustReq { amount, note }), Some(token)).await
 }
+
+// ---------------- YouTube → MP3
+
+pub async fn youtube_tools() -> Result<YoutubeTools, ApiErr> {
+    get("/api/youtube", None).await
+}
+pub async fn youtube_convert(url: String) -> Result<YoutubeResp, ApiErr> {
+    call("POST", "/api/youtube", Some(&YoutubeReq { url }), None).await
+}

@@ -7,6 +7,7 @@ mod budget;
 mod eleven;
 mod store;
 mod web;
+mod youtube;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -172,7 +173,9 @@ async fn serve(bind: &str, port: u16, data_dir: PathBuf, mock: bool, mock_delay_
         recording: Default::default(),
         allowed_hosts,
         tailscale_hosts: std::sync::Mutex::new(ts_names),
+        youtube: Default::default(),
     });
+    youtube::clear_leftovers(&state.store.dir);
     api::spawn_tailscale_refresher(state.clone(), tailscale);
 
     let app = api::router(state.clone())
