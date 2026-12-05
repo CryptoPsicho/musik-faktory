@@ -35,6 +35,8 @@ pub struct AppState {
     /// This machine's own Tailscale MagicDNS names (`*.ts.net` only), kept
     /// up to date by a background task (see [`spawn_tailscale_refresher`]).
     pub tailscale_hosts: Mutex<Vec<String>>,
+    /// Parent tool: YouTube → MP3 conversions waiting to be downloaded.
+    pub youtube: crate::youtube::Downloads,
 }
 
 pub type Shared = Arc<AppState>;
@@ -78,11 +80,11 @@ impl AppErr {
     pub fn new(status: StatusCode, msg: impl Into<String>) -> Self {
         AppErr { status, body: ApiError { error: msg.into(), ..Default::default() } }
     }
-    fn code(mut self, code: &str) -> Self {
+    pub(crate) fn code(mut self, code: &str) -> Self {
         self.body.code = Some(code.into());
         self
     }
-    fn bad(msg: impl Into<String>) -> Self {
+    pub(crate) fn bad(msg: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, msg)
     }
     fn not_found(what: &str) -> Self {
@@ -284,6 +286,28 @@ pub async fn host_guard(State(s): State<Shared>, req: Request, next: axum::middl
     AppErr::new(StatusCode::MISDIRECTED_REQUEST, msg).code("unknown_host").into_response()
 }
 
+
+/// Test state with a fresh store in `dir` (mock backend, weekly limit 1.0).
+#[cfg(test)]
+pub(crate) fn test_state_in(dir: &std::path::Path) -> Shared {
+    let (store, mut db) = Store::open(dir).unwrap();
+    db.admin_password_hash = Some("x".into());
+    db.settings.weekly_limit = Some(1.0);
+    db.settings.monthly_limit = None;
+    Arc::new(AppState {
+        db: Mutex::new(db),
+        store,
+        backend: Backend::mock(300),
+        sessions: Default::default(),
+        env_api_key: None,
+        login_gate: Arc::new(tokio::sync::Semaphore::new(1)),
+        recording: Default::default(),
+        allowed_hosts: vec![],
+        tailscale_hosts: Default::default(),
+        youtube: Default::default(),
+    })
+}
+
 // ---------------------------------------------------------------- router
 
 pub fn router(state: Shared) -> Router {
@@ -307,6 +331,8 @@ pub fn router(state: Shared) -> Router {
         .route("/api/admin/password", put(admin_password))
         .route("/api/admin/account", get(admin_account))
         .route("/api/admin/ledger", get(admin_ledger).post(admin_adjust))
+        .route("/api/youtube", get(crate::youtube::tools).post(crate::youtube::convert))
+        .route("/api/youtube/file/{id}", get(crate::youtube::file))
         .with_state(state)
 }
 
@@ -326,22 +352,7 @@ mod tests {
     }
 
     fn test_state() -> Shared {
-        let dir = std::env::temp_dir().join(format!("musik-test-{}", new_id()));
-        let (store, mut db) = Store::open(&dir).unwrap();
-        db.admin_password_hash = Some("x".into());
-        db.settings.weekly_limit = Some(1.0);
-        db.settings.monthly_limit = None;
-        Arc::new(AppState {
-            db: Mutex::new(db),
-            store,
-            backend: Backend::mock(300),
-            sessions: Default::default(),
-            env_api_key: None,
-            login_gate: Arc::new(tokio::sync::Semaphore::new(1)),
-            recording: Default::default(),
-            allowed_hosts: vec![],
-            tailscale_hosts: Default::default(),
-        })
+        test_state_in(&std::env::temp_dir().join(format!("musik-test-{}", new_id())))
     }
 
     async fn new_track(s: &Shared) -> String {
@@ -1000,7 +1011,7 @@ async fn serve_audio(s: &Shared, id: &str, req: Request, download: bool) -> Resu
         let name = if v.name.is_empty() { format!("{} - {}", t.title, v.label) } else { format!("{} - {} ({})", t.title, v.label, v.name) };
         (s.store.audio_path(&file), format!("{name}.{ext}"))
     };
-    let res = ServeFile::new(path).oneshot(req).await.map_err(|e| AppErr::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let Ok(res) = ServeFile::new(path).oneshot(req).await;
     let mut res = res.map(Body::new);
     if download {
         let ascii: String = filename.chars().map(|c| if c.is_ascii_alphanumeric() || " .-_()".contains(c) { c } else { '_' }).collect();

@@ -7,6 +7,7 @@ mod parent;
 mod studio;
 mod track;
 mod util;
+mod youtube;
 
 use dioxus::prelude::*;
 use musik_shared::*;
@@ -14,6 +15,7 @@ use musik_shared::*;
 use home::Home;
 use parent::Parent;
 use track::TrackPage;
+use youtube::Youtube;
 
 const CSS: &str = include_str!("../assets/style.css");
 
@@ -25,6 +27,8 @@ enum Route {
         Home {},
         #[route("/track/:id")]
         TrackPage { id: String },
+        #[route("/youtube")]
+        Youtube {},
         #[route("/parent")]
         Parent {},
         #[route("/:..segments")]
@@ -149,6 +153,7 @@ fn Shell() -> Element {
             }
             nav { class: "nav",
                 Link { to: Route::Home {}, class: "navlink", active_class: "active", "🎵 My songs" }
+                Link { to: Route::Youtube {}, class: "navlink", active_class: "active", "🎬 YouTube → MP3" }
                 Link { to: Route::Parent {}, class: "navlink", active_class: "active", "🔒 Parents" }
             }
         }
